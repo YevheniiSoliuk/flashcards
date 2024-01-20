@@ -1,5 +1,8 @@
 package flashcards.gui;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
@@ -36,10 +39,15 @@ public class CreateDeckPanel extends JPanel {
             public void actionPerformed(ActionEvent e) {
                 String deckName = nameField.getText();
                 if (!deckName.isEmpty()) {
-                    boolean isCreated = createDeckFile(deckName, CreateDeckPanel.this);
-                    if (isCreated) {
+                    String filePath = createDeckFile(deckName, CreateDeckPanel.this);
+                    if (!filePath.isEmpty()) {
+                        EditDeckPanel editDeckPanel = new EditDeckPanel(cardLayout, cardPanel, filePath);
+                        JScrollPane scrollPane = new JScrollPane(editDeckPanel);
+                        cardPanel.add(scrollPane, "EditDeckPanel");
                         cardLayout.show(cardPanel, "EditDeckPanel"); // Przechodzi do Okna edycji talii
                     }
+                } else {
+                    JOptionPane.showMessageDialog(cardPanel, "Podaj nazwę talii przed zapisywaniem.", "Informacja", JOptionPane.INFORMATION_MESSAGE);
                 }
             }
         });
@@ -55,7 +63,7 @@ public class CreateDeckPanel extends JPanel {
         add(cancelButton, gbc);
     }
 
-    private boolean createDeckFile(String deckName, JPanel parentPanel) {
+    private String createDeckFile(String deckName, JPanel parentPanel) {
         String formattedName = Arrays.stream(deckName.trim().split("\\s+"))
                 .map(word -> word.substring(0, 1).toUpperCase() + word.substring(1))
                 .collect(Collectors.joining());
@@ -70,14 +78,20 @@ public class CreateDeckPanel extends JPanel {
 
             if (file.createNewFile()) {
                 // Tutaj możemy dodać logikę inicjalizacji nowego pliku JSON
-                return true; // Plik został utworzony
+                ObjectMapper objectMapper = new ObjectMapper();
+                ObjectNode rootNode = objectMapper.createObjectNode();
+
+                rootNode.put("Front", "Back");
+                objectMapper.writeValue(file, rootNode);
+
+                return file.getPath(); // Plik został utworzony
             } else {
                 JOptionPane.showMessageDialog(parentPanel, "Plik o nazwie \"" + formattedName + "\" już istnieje.", "Informacja", JOptionPane.INFORMATION_MESSAGE);
-                return false; // Plik już istnieje
+                return ""; // Plik już istnieje
             }
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(parentPanel, "Wystąpił błąd przy tworzeniu pliku: " + ex.getMessage(), "Błąd", JOptionPane.ERROR_MESSAGE);
-            return false; // Wystąpił błąd
+            return ""; // Wystąpił błąd
         }
     }
 
